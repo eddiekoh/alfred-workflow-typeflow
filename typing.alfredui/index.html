@@ -59,7 +59,40 @@ function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localSto
 let mode=["time","words","quote"].includes(store("mode"))?store("mode"):"time", count=+store("count")||25, punct=store("punct")==="1", nums=store("nums")==="1", duration=+store("duration")||30, len=LENGTHS[store("len")]?store("len"):"medium";
 let remote=null, quote=null, text=[], words, wi, typed, history, start, timer, done, keys, good, elapsed, scoreCanvas;
 
-const loading=fetch(QUOTE_URL).then(r=>r.json()).then(d=>{remote=d.quotes}).catch(()=>{});
+// The quote list is saved on this Mac and refreshed in the background once a week.
+const WEEK=7*24*3600*1000;
+function db(mode,action){                       // resolves to undefined if storage is unavailable
+  return new Promise(done=>{
+    setTimeout(done,1000);
+    try{
+      const open=indexedDB.open("typeflow",1);
+      open.onupgradeneeded=()=>open.result.createObjectStore("cache");
+      open.onerror=()=>done();
+      open.onsuccess=()=>{
+        const tx=open.result.transaction("cache",mode), req=action(tx.objectStore("cache"));
+        tx.oncomplete=()=>done(req.result);tx.onerror=tx.onabort=()=>done();
+      };
+    }catch(e){done()}
+  });
+}
+async function download(){
+  try{
+    const r=await fetch(QUOTE_URL,{cache:"no-cache"});
+    if(!r.ok)return;
+    const list=(await r.json()).quotes.map(({text,source,length})=>({text,source,length}));
+    if(!list.length)return;
+    remote=list;
+    await db("readwrite",s=>s.put({ts:Date.now(),quotes:list},"quotes"));
+  }catch(e){}                                   // offline: keep the saved copy
+}
+async function loadQuotes(){
+  const saved=await db("readonly",s=>s.get("quotes"));
+  if(saved?.quotes?.length){
+    remote=saved.quotes;
+    if(Date.now()-saved.ts>WEEK)download();     // no waiting: the saved copy is used meanwhile
+  }else await download();
+}
+const loading=loadQuotes();
 function clean(t){return t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[—–]/g,"-").replace(/…/g,"...").trim().split(/\s+/)}
 function pickQuote(){
   const [,lo,hi]=LENGTHS[len], list=remote||BUILTIN;
