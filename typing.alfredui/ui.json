@@ -1,0 +1,16 @@
+{
+  "bundleid": "com.eddiekoh.typingpractice",
+  "window": {
+    "title": "Typeflow",
+    "size": { "width": 860, "height": 560 },
+    "padding": 0,
+    "root": {
+      "type": "view",
+      "id": "root",
+      "layout": "border",
+      "components": [
+        { "type": "webkitview", "id": "web", "src": "index.html", "focus": true, "openlinksexternally": true, "constraints": { "region": "centre" } }
+      ]
+    }
+  }
+}

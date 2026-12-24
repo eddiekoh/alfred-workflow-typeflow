@@ -1,0 +1,305 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Typeflow</title>
+<style>
+:root{--typed:#000;--bg:#f6f6f7;--fg:#1d1d1f;--dim:#8e8e93;--faint:#b9b9be;--accent:#e2a400;--bad:#e5484d;--panel:#fff;--line:#0000001a;--hover:#0000000d}
+@media (prefers-color-scheme:dark){:root{--typed:#fff;--bg:#161617;--fg:#f2f2f2;--dim:#8e8e93;--faint:#a8a8ad;--accent:#f5c542;--bad:#ff6369;--panel:#242426;--line:#ffffff1f;--hover:#ffffff14}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px -apple-system,sans-serif;height:100vh;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:#4a9eff}
+kbd{font:12px -apple-system,sans-serif;border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin-left:4px;color:var(--dim)}
+#bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;white-space:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+#bar button{color:var(--dim);padding:5px 7px;font-size:13px}
+#bar button:hover{color:var(--fg)}
+#bar button.on{color:var(--accent);font-weight:600}
+#bar i{width:3px;height:18px;border-radius:2px;background:var(--line);margin:0 6px}
+footer{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:18px;color:var(--dim)}
+footer button{color:var(--dim)}
+#test{position:absolute;left:40px;right:40px;top:168px}
+#timer{color:var(--accent);font:600 26px -apple-system,sans-serif;font-variant-numeric:tabular-nums;height:38px}
+#box{height:308px;overflow:hidden;margin:0 -4px;padding:0 4px;font:28px/44px -apple-system,sans-serif;-webkit-mask-image:linear-gradient(#000 40%,#0000);mask-image:linear-gradient(#000 40%,#0000)}
+#box.scrolled{-webkit-mask-image:linear-gradient(#0000,#000 88px,#000 45%,#0000);mask-image:linear-gradient(#0000,#000 88px,#000 45%,#0000)}
+#words{display:flex;flex-wrap:wrap;column-gap:.35em;position:relative;transition:top .12s}
+.w{white-space:nowrap}.w.wrong{text-decoration:underline var(--bad)}
+.c{color:var(--faint)}.c.ok{color:var(--typed);-webkit-text-stroke:.5px var(--typed)}.c.no,.c.extra{color:var(--bad)}
+.cur{box-shadow:-2px 0 0 var(--accent)}.end{box-shadow:2px 0 0 var(--accent)}
+#result{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center}
+#card{width:600px;border-radius:18px}
+#credit{margin-top:24px;color:var(--dim)}
+#note{margin-top:8px;color:var(--dim);height:18px}
+.menu{display:none;position:absolute;z-index:2;width:300px;max-height:370px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0006;padding:6px}
+#modes{top:60px;left:50%;transform:translateX(-50%)}
+#actions{left:50%;transform:translateX(-50%);bottom:42px}
+.menu input{width:100%;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);outline:0;padding:8px}
+.menu h4{font-size:12px;color:var(--dim);padding:10px 8px 4px}
+.item{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 8px;border-radius:8px;text-align:left}
+.item.sel{background:var(--hover)}
+</style></head><body>
+<div id="bar"></div>
+<div id="modes" class="menu"></div>
+<div id="test"><div id="timer"></div><div id="box"><div id="words"></div></div></div>
+<div id="result"><img id="card" alt="Score card"><div id="credit"></div><div id="note"></div></div>
+<footer><button id="primary" tabindex="-1"></button><button id="modeBtn" tabindex="-1"><kbd>⌘</kbd><kbd>P</kbd> modes</button><button id="actBtn" tabindex="-1"><kbd>⌘</kbd><kbd>K</kbd> actions</button></footer>
+<div id="actions" class="menu"></div>
+<script>
+const WORDS=("the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us great between need large often home big high such follow act why ask men change went light kind off house picture try again animal point mother world near build self earth father head stand own page should country found answer school grow study still learn plant cover food sun four state keep eye never last let thought city tree cross farm hard start might story saw far sea draw left late run while press close night real life few north open seem together next white children begin got walk example ease paper group always music those both mark letter until mile river car feet care second book carry took science eat room friend began idea fish mountain stop once base hear horse cut sure watch color face wood main enough plain girl usual young ready above ever red list though feel talk bird soon body dog family direct pose leave song measure door product black short numeral class wind question happen complete ship area half rock order fire south problem piece told knew pass since top whole king space heard best hour better true during hundred five remember step early hold west ground interest reach fast verb sing listen six table travel less morning ten simple several vowel toward war lay against pattern slow center love person money serve appear road map rain rule govern pull cold notice voice").split(" ");
+// Used only when Monkeytype's list cannot be loaded (all public domain)
+const BUILTIN=[
+ ["To be, or not to be, that is the question.","Hamlet"],
+ ["It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.","Pride and Prejudice"],
+ ["Four score and seven years ago our fathers brought forth on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal.","Gettysburg Address"],
+ ["It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, it was the season of Light, it was the season of Darkness, it was the spring of hope, it was the winter of despair.","A Tale of Two Cities"]
+].map(([text,source])=>({text,source,length:text.length}));
+const QUOTE_URL="https://raw.githubusercontent.com/monkeytypegame/monkeytype/master/frontend/static/quotes/english.json";
+const LENGTHS={short:["Short",0,100],medium:["Medium",101,300],long:["Long",301,600],xl:["Extra Long",601,1e9]};
+const TIMES=[15,30,60,120], COUNTS=[10,25,50,100];
+const $=id=>document.getElementById(id);
+try{Object.keys(localStorage).filter(k=>k.startsWith("best")).forEach(k=>localStorage.removeItem(k))}catch(e){}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+let mode=["time","words","quote"].includes(store("mode"))?store("mode"):"time", count=+store("count")||25, punct=store("punct")==="1", nums=store("nums")==="1", duration=+store("duration")||30, len=LENGTHS[store("len")]?store("len"):"medium";
+let remote=null, quote=null, text=[], words, wi, typed, history, start, timer, done, keys, good, elapsed, scoreCanvas;
+
+const loading=fetch(QUOTE_URL).then(r=>r.json()).then(d=>{remote=d.quotes}).catch(()=>{});
+function clean(t){return t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[—–]/g,"-").replace(/…/g,"...").trim().split(/\s+/)}
+function pickQuote(){
+  const [,lo,hi]=LENGTHS[len], list=remote||BUILTIN;
+  let fit=list.filter(q=>q.length>=lo&&q.length<=hi);
+  if(!fit.length){const mid=Math.min((lo+hi)/2,700);fit=[list.reduce((a,b)=>Math.abs(b.length-mid)<Math.abs(a.length-mid)?b:a)]}
+  if(fit.length>1)fit=fit.filter(q=>q!==quote);
+  return fit[Math.random()*fit.length|0];
+}
+const chance=p=>Math.random()<p;
+let capNext=true;
+function randomWords(n){
+  const a=[];let last="";
+  while(a.length<n){
+    let w=WORDS[Math.random()*WORDS.length|0];
+    if(w===last)continue;
+    last=w;
+    if(nums&&chance(.1))w=String(Math.random()*10**(1+Math.random()*4|0)|0);
+    if(punct){
+      if(capNext){w=w[0].toUpperCase()+w.slice(1);capNext=false}
+      const r=Math.random();
+      if(r<.09){w+=".";capNext=true}
+      else if(r<.11){w+=chance(.5)?"?":"!";capNext=true}
+      else if(r<.19)w+=",";
+      else if(r<.21)w+=chance(.5)?";":":";
+      else if(r<.23)w='"'+w+'"';
+      else if(r<.245)w="("+w+")";
+    }
+    a.push(w);
+  }
+  return a;
+}
+function addWords(list){
+  list.forEach(w=>{
+    words.push(w);
+    const el=document.createElement("div");el.className="w";
+    [...w].forEach(c=>{const s=document.createElement("span");s.className="c";s.textContent=c;el.appendChild(s)});
+    $("words").appendChild(el);
+  });
+}
+// New practice: fresh words or another quote. Restart: the same text again.
+async function fresh(){
+  clearInterval(timer);done=true;closeMenus();
+  if(mode==="quote"){
+    if(!remote){$("result").style.display="none";$("test").style.display="";$("words").textContent="Loading quote…";
+      await Promise.race([loading,new Promise(r=>setTimeout(r,2500))]);}
+    if(mode!=="quote")return;
+    quote=pickQuote();text=clean(quote.text);
+  }else{
+    capNext=true;text=randomWords(mode==="words"?count:150);
+    if(mode==="words"&&punct)text[text.length-1]=text[text.length-1].replace(/[,;:]$/,"").replace(/([^.?!])$/,"$1.");
+  }
+  restart();
+}
+function restart(){
+  if(!text.length)return;
+  clearInterval(timer);closeMenus();words=[];history=[];typed="";wi=0;start=0;elapsed=0;done=false;keys=0;good=0;
+  $("words").innerHTML="";$("words").style.top="0";$("box").classList.remove("scrolled");addWords(text);
+  $("test").style.display="";$("result").style.display="none";
+  chrome();paint();
+}
+const label=()=>mode==="time"?duration+"s time":mode==="words"?count+" words":LENGTHS[len][0].toLowerCase()+" quote";
+function bar(){
+  const el=$("bar");el.innerHTML="";el.style.display=done?"none":"";
+  const add=(name,on,run)=>{const b=document.createElement("button");b.textContent=name;b.tabIndex=-1;if(on)b.className="on";
+    b.onclick=e=>{e.stopPropagation();closeMenus();run()};el.appendChild(b)};
+  const gap=()=>el.appendChild(document.createElement("i"));
+  if(mode!=="quote"){add("@ punctuation",punct,()=>toggleOpt("punct"));add("# numbers",nums,()=>toggleOpt("nums"));gap()}
+  ["time","words","quote"].forEach(m=>add(m,mode===m,()=>setMode(m)));gap();
+  if(mode==="time")TIMES.forEach(v=>add(v,duration===v,()=>setMode("time",v)));
+  else if(mode==="words")COUNTS.forEach(v=>add(v,count===v,()=>setMode("words",v)));
+  else Object.entries(LENGTHS).forEach(([k,v])=>add(v[0].toLowerCase(),len===k,()=>setMode("quote",k)));
+}
+function toggleOpt(o){
+  if(o==="punct"){punct=!punct;store("punct",punct?"1":"0")}else{nums=!nums;store("nums",nums?"1":"0")}
+  if(mode==="quote")mode="time";
+  fresh();
+}
+function chrome(){
+  bar();
+  $("primary").innerHTML=done?"<kbd>⌘</kbd><kbd>↩</kbd> new test":"<kbd>tab</kbd> new test";
+  $("timer").textContent=mode==="time"?duration:mode==="words"?"0/"+count:"0s";
+}
+function paint(){
+  const el=$("words").children[wi],w=words[wi];
+  el.querySelectorAll(".extra").forEach(x=>x.remove());
+  for(let i=w.length;i<typed.length;i++){const s=document.createElement("span");s.className="c extra";s.textContent=typed[i];el.appendChild(s)}
+  document.querySelectorAll(".cur,.end").forEach(x=>x.classList.remove("cur","end"));
+  [...el.children].forEach((s,i)=>{if(i<w.length)s.className="c"+(i<typed.length?(typed[i]===w[i]?" ok":" no"):"")});
+  if(typed.length<el.children.length)el.children[typed.length].classList.add("cur");else el.lastChild.classList.add("end");
+  $("words").style.top=-Math.max(0,el.offsetTop-88)+"px";
+  $("box").classList.toggle("scrolled",el.offsetTop>88);
+  if(mode==="words")$("timer").textContent=wi+"/"+words.length;
+}
+function begin(){
+  start=Date.now();
+  timer=setInterval(()=>{
+    const t=(Date.now()-start)/1000;
+    if(mode==="quote")$("timer").textContent=Math.floor(t)+"s";
+    else if(mode==="words")return;
+    else if(t>=duration)finish();else $("timer").textContent=Math.ceil(duration-t);
+  },100);
+}
+function type(c){
+  if(!start)begin();
+  if(c===" "){
+    if(!typed)return;
+    keys++;const right=typed===words[wi];if(right)good++;
+    if(mode!=="time"&&wi===words.length-1){finish();return}
+    $("words").children[wi].classList.toggle("wrong",!right);
+    history.push(typed);typed="";wi++;
+    if(mode==="time"&&words.length-wi<120)addWords(randomWords(40));
+  }else{
+    if(typed.length>=words[wi].length+8)return;
+    keys++;if(c===words[wi][typed.length])good++;
+    typed+=c;
+  }
+  paint();
+  if(mode!=="time"&&wi===words.length-1&&typed===words[wi])finish();
+}
+function back(wholeWord){
+  if(typed)typed=wholeWord?"":typed.slice(0,-1);
+  else if(wi>0&&history[wi-1]!==words[wi-1]){
+    $("words").children[wi].querySelectorAll(".c").forEach(s=>s.className="c");
+    wi--;const last=history.pop();typed=wholeWord?"":last;
+    $("words").children[wi].classList.remove("wrong");
+  }
+  paint();
+}
+function score(){
+  let correct=0;
+  history.forEach((t,i)=>{if(t===words[i])correct+=t.length+1});
+  if(typed===words[wi])correct+=typed.length;else if(words[wi].startsWith(typed))correct+=typed.length;
+  const secs=mode==="time"?duration:Math.max(elapsed,1);
+  return {wpm:Math.round(correct/5/(secs/60)),acc:keys?Math.floor(good/keys*100):0,time:Math.round(secs),right:good,wrong:keys-good};
+}
+function finish(){
+  clearInterval(timer);done=true;elapsed=(Date.now()-start)/1000;
+  scoreCanvas=drawCard(score());
+  $("card").src=scoreCanvas.toDataURL("image/png");
+  $("credit").innerHTML=mode==="quote"&&remote?'Quotes provided by <a href="https://monkeytype.com">monkeytype</a>':"";
+  $("note").textContent="⌘C copies the card";
+  $("test").style.display="none";$("result").style.display="flex";chrome();
+}
+function drawCard(s){
+  const c=document.createElement("canvas");c.width=1200;c.height=540;const g=c.getContext("2d");
+  const bg=g.createLinearGradient(0,0,1200,540);bg.addColorStop(0,"#2b3036");bg.addColorStop(.5,"#33394a");bg.addColorStop(1,"#2a2a2d");
+  g.fillStyle=bg;g.fillRect(0,0,1200,540);
+  const t=(v,x,y,size,color,weight=500)=>{g.font=`${weight} ${size}px -apple-system,sans-serif`;g.fillStyle=color;g.fillText(v,x,y)};
+  const grey="#9a9aa0",white="#f2f2f2";
+  t("WPM",100,100,32,grey);t(String(s.wpm),95,280,190,"#f5c542",700);
+  t(mode==="quote"?"Source":"Test",100,370,32,grey);
+  g.font="500 34px -apple-system,sans-serif";
+  const lines=[""];(mode==="quote"?quote.source:[label(),punct&&"punctuation",nums&&"numbers"].filter(Boolean).join(", ")).split(" ").forEach(w=>{
+    const next=(lines[lines.length-1]+" "+w).trim();
+    if(g.measureText(next).width>460&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=next});
+  lines.slice(0,3).forEach((l,i)=>t(l,100,420+i*42,34,white));
+  g.fillStyle="#ffffff22";g.fillRect(610,40,2,460);
+  [["Accuracy",s.acc+"%",710,140],["Time",s.time+"s",950,140],["Correct",s.right,710,350],["Incorrect",s.wrong,950,350]]
+    .forEach(([k,v,x,y])=>{t(k,x,y,32,grey);t(String(v),x,y+60,48,white)});
+  return c;
+}
+async function copyCard(){
+  if(!done||!scoreCanvas)return;
+  try{
+    const blob=new Promise(r=>scoreCanvas.toBlob(r,"image/png"));
+    await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+    $("note").textContent="Score card copied";
+  }catch(e){$("note").textContent="Could not copy. Right-click the card and choose Copy Image."}
+}
+
+// ---------- menus ----------
+let open=null,sel=0;
+function setMode(m,value){
+  mode=m;store("mode",m);
+  if(m==="time"&&value){duration=value;store("duration",value)}
+  if(m==="words"&&value){count=value;store("count",value)}
+  if(m==="quote"&&value){len=value;store("len",value)}
+  fresh();
+}
+const nextMode=()=>({time:"words",words:"quote",quote:"time"})[mode];
+function entries(id){
+  if(id==="modes")return [
+    ...TIMES.map(v=>({group:"Time",label:v+"s",run:()=>setMode("time",v)})),
+    ...COUNTS.map(v=>({group:"Words",label:v+" words",run:()=>setMode("words",v)})),
+    ...Object.entries(LENGTHS).map(([k,v])=>({group:"Quote",label:v[0],run:()=>setMode("quote",k)})),
+    {group:"Options",label:"Punctuation: "+(punct?"on":"off"),run:()=>toggleOpt("punct")},
+    {group:"Options",label:"Numbers: "+(nums?"on":"off"),run:()=>toggleOpt("nums")}];
+  return [
+    {label:"Restart Practice",hint:"R",run:restart},
+    {label:"Start New Practice",hint:"N",run:fresh},
+    {label:"Switch to "+nextMode()+" mode",hint:"M",run:()=>setMode(nextMode())},
+    ...(done?[{label:"Copy Score Card",hint:"C",run:copyCard}]:[])];
+}
+function renderList(){
+  const menu=$(open),list=menu.querySelector(".list"),q=menu.querySelector("input").value.toLowerCase();
+  const items=entries(open).filter(e=>(e.label+" "+(e.group||"")).toLowerCase().includes(q));
+  sel=Math.max(0,Math.min(sel,items.length-1));list.innerHTML="";let group;
+  items.forEach((e,i)=>{
+    if(e.group&&e.group!==group){group=e.group;const h=document.createElement("h4");h.textContent=group;list.appendChild(h)}
+    const b=document.createElement("button");b.className="item"+(i===sel?" sel":"");b.tabIndex=-1;
+    const l=document.createElement("span");l.textContent=e.label;b.appendChild(l);
+    if(e.hint){const k=document.createElement("span");k.innerHTML=`<kbd>⌘</kbd><kbd>${e.hint}</kbd>`;b.appendChild(k)}
+    b.onclick=ev=>{ev.stopPropagation();closeMenus();e.run()};list.appendChild(b);
+  });
+  menu.items=items;list.querySelector(".sel")?.scrollIntoView({block:"nearest"});
+}
+function toggle(id){
+  const was=open;closeMenus();if(was===id)return;
+  open=id;sel=0;const menu=$(id);
+  menu.innerHTML='<input placeholder="'+(id==="modes"?"Search…":"Search for actions…")+'"><div class="list"></div>';
+  menu.style.display="block";const input=menu.querySelector("input");
+  input.oninput=()=>{sel=0;renderList()};input.focus();renderList();
+}
+function closeMenus(){open=null;["modes","actions"].forEach(i=>$(i).style.display="none");document.activeElement?.blur()}
+$("modeBtn").onclick=e=>{e.stopPropagation();toggle("modes")};
+$("actBtn").onclick=e=>{e.stopPropagation();toggle("actions")};
+$("primary").onclick=()=>done?fresh():restart();
+document.addEventListener("click",e=>{if(open&&!$(open).contains(e.target))closeMenus()});
+
+document.addEventListener("keydown",e=>{
+  if(e.metaKey){
+    const k=e.key.toLowerCase();
+    const run={k:()=>toggle("actions"),p:()=>toggle("modes"),r:restart,n:fresh,c:copyCard,
+      m:()=>setMode(nextMode()),enter:fresh}[k];
+    if(run){e.preventDefault();run()}
+    return;
+  }
+  if(open){
+    if(e.key==="ArrowDown"){e.preventDefault();sel++;renderList()}
+    else if(e.key==="ArrowUp"){e.preventDefault();sel--;renderList()}
+    else if(e.key==="Enter"){e.preventDefault();const it=$(open).items[sel];if(it){closeMenus();it.run()}}
+    else if(e.key==="Escape"){e.preventDefault();closeMenus()}
+    return;
+  }
+  if(e.key==="Tab"){e.preventDefault();fresh();return}
+  if(e.key==="Backspace"){e.preventDefault();if(!done)back(e.altKey||e.ctrlKey);return}
+  if(e.ctrlKey||e.key.length!==1)return;
+  e.preventDefault();if(!done)type(e.key);
+});
+document.addEventListener("copy",e=>{if(done){e.preventDefault();copyCard()}});
+window.addEventListener("resize",()=>{if(!done&&words)paint()});
+fresh();window.focus();
+</script></body></html>
